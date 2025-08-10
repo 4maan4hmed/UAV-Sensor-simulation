@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UAV Mission Control</title>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0d1117;
+            --panel-dark: #161b22;
+            --border-color: #30363d;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-yellow: #e3b341;
+            --accent-red: #f85149;
+            --font-display: 'Orbitron', sans-serif;
+            --font-body: 'Roboto', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 1rem;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            grid-template-rows: auto 1fr;
+            gap: 1rem;
+            height: calc(100vh - 2rem);
+            width: 100%;
+            max-width: 1920px;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .panel {
+            background-color: var(--panel-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-title {
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin: 0 0 1rem 0;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Header */
+        header {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding-bottom: 0.5rem;
+        }
+
+        header h1 {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            margin: 0;
+            color: var(--accent-blue);
+        }
+
+        /* Main Content Area */
+        .main-content {
+            grid-column: 1 / 2;
+            grid-row: 2 / 3;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 1rem;
+            min-height: 0;
+            /* Important: Allows this grid item to shrink */
+            overflow: hidden;
+        }
+
+        /* Telemetry Panel */
+        .telemetry-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+
+        .telemetry-item {
+            background-color: var(--bg-dark);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .telemetry-item h3 {
+            margin: 0 0 0.5rem 0;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .telemetry-item p {
+            margin: 0;
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            color: var(--accent-green);
+        }
+
+        .telemetry-item p span {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-left: 0.25rem;
+        }
+
+        /* Charts Panel */
+        .charts-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 1rem;
+            min-height: 0;
+            /* Crucial fix for flexible rows */
+            overflow: hidden;
+        }
+
+        .chart-container {
+            min-height: 0;
+            /* Allows chart to shrink within its grid cell */
+            overflow: hidden;
+        }
+
+        /* Sidebar Area */
+        .sidebar {
+            grid-column: 2 / 3;
+            grid-row: 2 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-height: 0;
+            /* Important: Allows this flex container to shrink */
+            overflow: hidden;
+        }
+
+        /* Status Panel */
+        .status-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-item h3 {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin: 0 0 0.5rem 0;
+            font-weight: 400;
+        }
+
+        .status-item p {
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            margin: 0;
+        }
+
+        #model-display {
+            font-size: 1rem;
+            font-weight: 500;
+            padding: 0.5rem;
+            border-radius: 4px;
+            transition: all 0.2s ease-in-out;
+        }
+
+        #model-display.model-s {
+            background-color: rgba(88, 166, 255, 0.2);
+            color: var(--accent-blue);
+        }
+
+        #model-display.model-l {
+            background-color: rgba(227, 179, 65, 0.2);
+            color: var(--accent-yellow);
+        }
+
+        #model-display.switched {
+            transform: scale(1.15);
+            box-shadow: 0 0 15px var(--accent-red);
+        }
+
+        /* Controls Panel */
+        .slider-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+        }
+
+        .slider-group label span:last-child {
+            font-weight: 500;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: var(--bg-dark);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--accent-blue);
+            border-radius: 50%;
+        }
+
+        /* Event Log Panel */
+        .event-log-panel {
+            flex: 1;
+            min-height: 0;
+            /* FIX: Changed from 200px to allow shrinking */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #event-log {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            background-color: var(--bg-dark);
+            padding: 0.5rem;
+            border-radius: 4px;
+        }
+
+        .log-entry {
+            margin-bottom: 0.25rem;
+        }
+
+        .log-time {
+            color: var(--text-secondary);
+            margin-right: 0.5rem;
+        }
+
+        .log-event-info {
+            color: var(--accent-blue);
+        }
+
+        .log-event-warn {
+            color: var(--accent-yellow);
+        }
+
+        .log-event-crit {
+            color: var(--accent-red);
+            font-weight: bold;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            body {
+                overflow: auto;
+                height: auto;
+            }
+
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+                /* Adjusted for 3 main rows */
+                height: auto;
+            }
+
+            .main-content {
+                grid-column: 1 / -1;
+                grid-row: 2 / 3;
+                height: auto;
+            }
+
+            .sidebar {
+                grid-column: 1 / -1;
+                grid-row: 3 / 4;
+                height: auto;
+            }
+
+            .charts-panel {
+                grid-template-columns: repeat(2, 1fr);
+                grid-template-rows: repeat(3, 300px);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .charts-panel {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(6, 300px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>UAV Mission Control</h1>
+        </header>
+
+        <div class="main-content">
+            <div class="panel telemetry-panel">
+                <div class="telemetry-item">
+                    <h3>Light</h3>
+                    <p id="light-readout">0.00<span>lux</span></p>
+                </div>
+                <div class="telemetry-item">
+                    <h3>Turbidity</h3>
+                    <p id="turbidity-readout">0.00<span>NTU</span></p>
+                </div>
+                <div class="telemetry-item">
+                    <h3>Depth</h3>
+                    <p id="depth-readout">0.00<span>m</span></p>
+                </div>
+                <div class="telemetry-item">
+                    <h3>Pressure</h3>
+                    <p id="pressure-readout">0.00<span>bar</span></p>
+                </div>
+                <div class="telemetry-item">
+                    <h3>Temperature</h3>
+                    <p id="temp-readout">0.00<span>°C</span></p>
+                </div>
+            </div>
+            <div class="panel charts-panel">
+                <div class="chart-container" id="vision-score-chart"></div>
+                <div class="chart-container" id="light-chart"></div>
+                <div class="chart-container" id="turbidity-chart"></div>
+                <div class="chart-container" id="depth-chart"></div>
+                <div class="chart-container" id="pressure-chart"></div>
+                <div class="chart-container" id="temperature-chart"></div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="panel">
+                <h2 class="panel-title">System Status</h2>
+                <div class="status-panel">
+                    <div id="vision-score-gauge"></div>
+                    <div>
+                        <div class="status-item">
+                            <h3>Active Model</h3>
+                            <p id="model-display">Offline</p>
+                        </div>
+                        <hr style="border-color: var(--border-color); margin: 1rem 0;">
+                        <div class="status-item">
+                            <h3>Data Rate</h3>
+                            <p id="data-rate">-- Hz</p>
+                        </div>
+                        <hr style="border-color: var(--border-color); margin: 1rem 0;">
+                        <div class="status-item">
+                            <h3>Uptime</h3>
+                            <p id="uptime">00:00:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel">
+                <h2 class="panel-title">Environment Controls</h2>
+                <div class="slider-group">
+                    <label><span>Sunlight Intensity</span><span id="sunlight-value">100%</span></label>
+                    <input type="range" id="sunlight-slider" min="0" max="1" step="0.05" value="1.0">
+                </div>
+                <div class="slider-group">
+                    <label><span>Turbidity Control</span><span id="turbidity-value">10%</span></label>
+                    <input type="range" id="turbidity-slider" min="0" max="1" step="0.05" value="0.1">
+                </div>
+                <div class="slider-group">
+                    <label><span>Target Depth</span><span id="depth-value">10 m</span></label>
+                    <input type="range" id="depth-slider" min="0" max="100" step="1" value="10">
+                </div>
+                <div class="slider-group">
+                    <label><span>Water Flow Rate</span><span id="flow-value">10%</span></label>
+                    <input type="range" id="flow-slider" min="0" max="1" step="0.05" value="0.1">
+                </div>
+            </div>
+            <div class="panel event-log-panel">
+                <h2 class="panel-title">Event Log</h2>
+                <div id="event-log"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Your JavaScript remains exactly the same
+        document.addEventListener("DOMContentLoaded", () => {
+            const WS_URL = `ws://${window.location.host}/ws`;
+            const MAX_DATA_POINTS = 50;
+            let socket;
+            let dataHistory = { timestamps: [], visionScores: [], light: [], turbidity: [], depth: [], pressure: [], temperature: [] };
+
+            const ui = {
+                readouts: {
+                    light: document.getElementById('light-readout'),
+                    turbidity: document.getElementById('turbidity-readout'),
+                    depth: document.getElementById('depth-readout'),
+                    pressure: document.getElementById('pressure-readout'),
+                    temp: document.getElementById('temp-readout'),
+                },
+                status: {
+                    model: document.getElementById('model-display'),
+                    rate: document.getElementById('data-rate'),
+                    uptime: document.getElementById('uptime'),
+                },
+                sliders: {
+                    sunlight: document.getElementById('sunlight-slider'),
+                    turbidity: document.getElementById('turbidity-slider'),
+                    depth: document.getElementById('depth-slider'),
+                    flow: document.getElementById('flow-slider'),
+                },
+                values: {
+                    sunlight: document.getElementById('sunlight-value'),
+                    turbidity: document.getElementById('turbidity-value'),
+                    depth: document.getElementById('depth-value'),
+                    flow: document.getElementById('flow-value'),
+                },
+                log: document.getElementById('event-log'),
+            };
+
+            const addLog = (message, level = 'info') => {
+                const time = new Date().toLocaleTimeString();
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `<span class="log-time">${time}</span><span class="log-event-${level}">${message}</span>`;
+                ui.log.appendChild(entry);
+                ui.log.scrollTop = ui.log.scrollHeight;
+            };
+
+            const getLineChartOptions = (title, color, ymin, ymax, yformatter) => ({
+                series: [{ name: title, data: [] }],
+                chart: {
+                    height: '100%',
+                    type: 'area',
+                    zoom: { enabled: false },
+                    toolbar: { show: false },
+                    animations: { enabled: true, easing: 'linear', dynamicAnimation: { speed: 200 } },
+                    foreColor: '#8b949e'
+                },
+                title: {
+                    text: title,
+                    align: 'left',
+                    style: { fontSize: '14px', fontFamily: 'Roboto', color: '#c9d1d9' }
+                },
+                dataLabels: { enabled: false },
+                stroke: { curve: 'smooth', width: 2 },
+                fill: { type: 'gradient', gradient: { opacityFrom: 0.6, opacityTo: 0.05, stops: [0, 100] } },
+                colors: [color],
+                grid: {
+                    borderColor: '#30363d',
+                    yaxis: { lines: { show: true } },
+                    xaxis: { lines: { show: false } }
+                },
+                tooltip: { theme: 'dark', x: { show: false } },
+                xaxis: {
+                    type: 'category',
+                    categories: [],
+                    labels: { show: false },
+                    axisTicks: { show: false },
+                    axisBorder: { show: false }
+                },
+                yaxis: {
+                    labels: { formatter: yformatter },
+                    min: ymin,
+                    max: ymax,
+                    forceNiceScale: true
+                }
+            });
+
+            const gaugeOptions = {
+                series: [0],
+                chart: {
+                    height: '100%',
+                    type: 'radialBar',
+                },
+                plotOptions: {
+                    radialBar: {
+                        startAngle: -135,
+                        endAngle: 135,
+                        hollow: { margin: 0, size: '70%', background: 'transparent' },
+                        dataLabels: {
+                            name: {
+                                show: true,
+                                fontSize: '14px',
+                                color: '#8b949e',
+                                offsetY: -10,
+                            },
+                            value: {
+                                show: true,
+                                fontSize: '22px',
+                                fontFamily: 'Orbitron',
+                                color: '#c9d1d9',
+                                offsetY: 10,
+                                formatter: (val) => (val / 100).toFixed(2)
+                            }
+                        }
+                    }
+                },
+                fill: {
+                    type: 'gradient',
+                    gradient: {
+                        shade: 'dark',
+                        type: 'horizontal',
+                        gradientToColors: ['#3fb950'],
+                        stops: [0, 100]
+                    }
+                },
+                stroke: { lineCap: 'round' },
+                labels: ['Vision Score'],
+            };
+
+            const visionScoreChart = new ApexCharts(document.querySelector("#vision-score-chart"), getLineChartOptions('Vision Score', '#f85149', 0, 1, (val) => val.toFixed(2)));
+            const lightChart = new ApexCharts(document.querySelector("#light-chart"), getLineChartOptions('Light Intensity', '#e3b341', 0, 1000, (val) => val.toFixed(0)));
+            const turbidityChart = new ApexCharts(document.querySelector("#turbidity-chart"), getLineChartOptions('Turbidity', '#8b949e', 0, 50, (val) => val.toFixed(0)));
+            const depthChart = new ApexCharts(document.querySelector("#depth-chart"), getLineChartOptions('Depth', '#58a6ff', 0, 100, (val) => val.toFixed(0)));
+            const pressureChart = new ApexCharts(document.querySelector("#pressure-chart"), getLineChartOptions('Pressure', '#3fb950', 0, 12, (val) => val.toFixed(1)));
+            const temperatureChart = new ApexCharts(document.querySelector("#temperature-chart"), getLineChartOptions('Temperature', '#f85149', 0, 30, (val) => val.toFixed(1)));
+            const visionGauge = new ApexCharts(document.querySelector("#vision-score-gauge"), gaugeOptions);
+
+            [visionScoreChart, lightChart, turbidityChart, depthChart, pressureChart, temperatureChart, visionGauge].forEach(chart => chart.render());
+
+            function connect() {
+                socket = new WebSocket(WS_URL);
+                socket.onopen = () => {
+                    addLog('Connection established with UAV.', 'info');
+                    sendAllControls();
+                };
+                socket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    updateUI(data);
+                };
+                socket.onclose = () => {
+                    addLog('Connection lost. Reconnecting...', 'crit');
+                    ui.status.model.textContent = "Offline";
+                    setTimeout(connect, 3000);
+                };
+                socket.onerror = (error) => {
+                    addLog('WebSocket Error.', 'crit');
+                    socket.close();
+                };
+            }
+
+            function updateUI(data) {
+                const { sensor_data, vision_score, current_model, model_switched, system_uptime, data_rate } = data;
+
+                ui.readouts.light.innerHTML = `${sensor_data.light_intensity.toFixed(2)}<span>lux</span>`;
+                ui.readouts.turbidity.innerHTML = `${sensor_data.turbidity.toFixed(2)}<span>NTU</span>`;
+                ui.readouts.depth.innerHTML = `${sensor_data.depth.toFixed(2)}<span>m</span>`;
+                ui.readouts.pressure.innerHTML = `${sensor_data.pressure.toFixed(2)}<span>bar</span>`;
+                ui.readouts.temp.innerHTML = `${sensor_data.temperature.toFixed(2)}<span>°C</span>`;
+
+                ui.status.uptime.textContent = system_uptime;
+                ui.status.rate.textContent = data_rate;
+                ui.status.model.textContent = current_model.split(' ')[0];
+                ui.status.model.className = current_model.includes("Lightweight") ? 'model-s' : 'model-l';
+                if (model_switched) {
+                    ui.status.model.classList.add("switched");
+                    setTimeout(() => ui.status.model.classList.remove("switched"), 1000);
+                    addLog(`Model switched to ${current_model}`, 'warn');
+                }
+
+                Object.keys(dataHistory).forEach(key => {
+                    if (dataHistory[key].length >= MAX_DATA_POINTS) {
+                        dataHistory[key].shift();
+                    }
+                });
+
+                dataHistory.timestamps.push(sensor_data.timestamp);
+                dataHistory.visionScores.push(vision_score);
+                dataHistory.light.push(sensor_data.light_intensity);
+                dataHistory.turbidity.push(sensor_data.turbidity);
+                dataHistory.depth.push(sensor_data.depth);
+                dataHistory.pressure.push(sensor_data.pressure);
+                dataHistory.temperature.push(sensor_data.temperature);
+
+                visionScoreChart.updateSeries([{ data: dataHistory.visionScores }]);
+                lightChart.updateSeries([{ data: dataHistory.light }]);
+                turbidityChart.updateSeries([{ data: dataHistory.turbidity }]);
+                depthChart.updateSeries([{ data: dataHistory.depth }]);
+                pressureChart.updateSeries([{ data: dataHistory.pressure }]);
+                temperatureChart.updateSeries([{ data: dataHistory.temperature }]);
+                visionGauge.updateSeries([vision_score * 100]);
+            }
+
+            function sendControl(key, value) {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({ [key]: value }));
+                }
+            }
+
+            function sendAllControls() {
+                Object.keys(ui.sliders).forEach(key => {
+                    const slider = ui.sliders[key];
+                    let controlKey;
+                    if (key === 'sunlight') controlKey = 'sunlight_intensity';
+                    else if (key === 'turbidity') controlKey = 'turbidity_control';
+                    else if (key === 'depth') controlKey = 'base_depth';
+                    else if (key === 'flow') controlKey = 'flow_rate';
+                    sendControl(controlKey, slider.value);
+                });
+            }
+
+            Object.keys(ui.sliders).forEach(key => {
+                const slider = ui.sliders[key];
+                slider.addEventListener('input', (e) => {
+                    const valueEl = ui.values[key];
+                    let controlKey, displayValue;
+
+                    switch (key) {
+                        case 'sunlight':
+                            controlKey = 'sunlight_intensity';
+                            displayValue = `${Math.round(e.target.value * 100)}%`;
+                            break;
+                        case 'turbidity':
+                            controlKey = 'turbidity_control';
+                            displayValue = `${Math.round(e.target.value * 100)}%`;
+                            break;
+                        case 'depth':
+                            controlKey = 'base_depth';
+                            displayValue = `${e.target.value} m`;
+                            break;
+                        case 'flow':
+                            controlKey = 'flow_rate';
+                            displayValue = `${Math.round(e.target.value * 100)}%`;
+                            break;
+                    }
+                    valueEl.textContent = displayValue;
+                    sendControl(controlKey, e.target.value);
+                });
+            });
+
+            connect();
+        });
+    </script>
+</body>
+
+</html>
